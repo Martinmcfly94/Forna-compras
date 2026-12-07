@@ -21,13 +21,13 @@ button{border:0;border-radius:10px}.sec{background:#fff;color:#14532D;border:1px
 .c ul{padding-left:18px;margin:8px 0}.acts{display:flex;flex-wrap:wrap;gap:8px}.acts button{width:auto;flex:1}
 #mes>div,#porc>div{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee}
 </style><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="theme-color" content="#14532D"><meta name="robots" content="noindex"></head><body>
-<header><svg width="28" height="28" viewBox="50 50 200 200" style="vertical-align:middle" aria-hidden="true"><rect x="50" y="50" width="200" height="200" rx="32" fill="#E7D8B1"/><path d="M170 70 L100 165 H145 L128 232 L202 132 H155 Z" fill="#14532D"/></svg> <b>FORNA SpA</b> · Registro de compras <nav><button data-go="nueva">Nueva</button><button data-go="historial">Historial</button><button data-go="resumen">Resumen</button></nav></header><main>
+<header><svg width="28" height="28" viewBox="50 50 200 200" style="vertical-align:middle" aria-hidden="true"><rect x="50" y="50" width="200" height="200" rx="32" fill="#E7D8B1"/><path d="M170 70 L100 165 H145 L128 232 L202 132 H155 Z" fill="#14532D"/></svg> <b>FORNA SpA</b> · Registro de compras <nav><button data-go="nueva">Nueva</button><button data-go="historial">Historial</button><button data-go="resumen">Resumen</button></nav></header><main><section id="aviso" hidden><b>Hace 7 días o más que no guardas un respaldo en este equipo.</b><p><button type="button" id="aviso-b">Guardar respaldo ahora</button></p></section>
 <section data-tab="nueva"><h2>Cargar factura</h2><input id="xml" type="file" accept=".xml,.pdf,.doc,.docx,image/*"><p id="xmsg" role="status">XML: se desglosa solo. PDF, Word o imagen: queda adjunto y escribes los materiales.</p></section>
 <section data-tab="nueva"><h2 id="ftitle">Nueva compra</h2><form id="f"><h3>Documento</h3><div class="g">
 <label>Fecha<input id="fecha" type="date" required></label><label>N° container general<input id="cont" placeholder="Vacío = stock"></label>
 <label>Proveedor (dónde)<input id="prov" list="dl-prov" required></label><label>RUT proveedor<input id="rut"></label><label>Vendedor<input id="vend" list="dl-vend"></label>
 <label>N° factura<input id="doc" required></label></div><h3>Pago y entrega</h3><div class="g"><label>Pago<select id="pago"><option>Pagada</option><option>Pendiente</option></select></label>
-<label>Fecha de pago<input id="fpago" type="date"></label><label>Estado<select id="estado"><option>Recibido</option><option>Por recibir</option></select></label><label>Comprador<select id="user"><option>Martin</option><option>Tomas</option><option>Cristian</option></select></label>
+<label>Fecha de pago<input id="fpago" type="date"></label><label>Estado<select id="estado"><option>Recibido</option><option>Por recibir</option></select></label><label>Comprador<select id="user" required><option value="">Elige tu nombre</option><option>Martin</option><option>Tomas</option><option>Cristian</option></select></label>
 </div><h3>Detalles</h3><div class="g"><label>Adjunto (PDF, Word, imagen)<input id="foto" type="file" accept=".pdf,.doc,.docx,image/*"></label><label>Descripción<input id="desc"></label><label>Información extra<input id="extra"></label></div>
 <h3>Materiales</h3><p class="meta">Precio unitario neto. Llena "Cont." solo si va a otro container.</p><div id="items"></div><button type="button" id="add" class="sec">+ Agregar producto</button>
 <p id="tot"></p><button>Guardar compra</button><button type="button" id="cancel" class="m sec" hidden>Cancelar edición</button><p id="ok" role="status"></p></form></section>
@@ -80,7 +80,10 @@ function extras(){
  const l=q?ok.flatMap(c=>c.items.filter(i=>i[1]>0&&norm(i[0]).includes(q)).map(i=>({n:i[0],p:line(i)/i[1],c}))).sort((a,b)=>a.p-b.p):[];
  $('precios').innerHTML=l.map((x,k)=>`<div class="c"><b>${clp(x.p)}</b> neto c/u${k===0&&l.length>1?' · el más bajo':''}<br>${esc(x.n)} · ${esc(x.c.prov)} · ${esc(x.c.fecha)}</div>`).join('')||(q?'<p>Sin resultados.</p>':'<p>Compara lo que pagaron a cada proveedor.</p>')}
 function go(t){document.querySelectorAll('[data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);document.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-current',b.dataset.go===t));scrollTo(0,0)}
-function render(){data.forEach(c=>c.user={'Papá':'Tomas','Hermano':'Cristian'}[c.user]||c.user);extras();
+function aviso(){let last=0;try{last=+localStorage.getItem('forna-bak')||0}catch{}
+ const desde=last||Math.min(...data.map(c=>c.mod||Date.now()));
+ $('aviso').hidden=!data.length||Date.now()-desde<7*864e5}
+function render(){aviso();data.forEach(c=>c.user={'Papá':'Tomas','Hermano':'Cristian'}[c.user]||c.user);extras();
  const sum=parts=>{const o={};data.filter(c=>!c.off).forEach(c=>parts(c).forEach(([k,v])=>o[k]=(o[k]||0)+v));return Object.entries(o).sort().map(([k,v])=>`<div>${esc(k)}: <b>${clp(v)}</b></div>`).join('')};
  $('mes').innerHTML='<h3>Por mes</h3>'+sum(c=>[[c.fecha.slice(0,7),tot(c).total]]);$('porc').innerHTML='<h3>Por container</h3>'+sum(split);
  const q=$('q').value.toLowerCase(),fc=$('fc').value.trim(),fm=$('fm').value;
@@ -131,7 +134,8 @@ $('cancel').onclick=()=>{clearForm();go('historial')};$('pq').oninput=extras;doc
 const store=m=>db.transaction('k',m).objectStore('k');
 function save(){render();return new Promise(ok=>{const fail=()=>{alert('No se pudo guardar en este equipo.');ok(false)};if(!db)return fail();const t=db.transaction('k','readwrite');t.objectStore('k').put(data,'data');t.oncomplete=()=>ok(true);t.onabort=fail})}
 const toURL=b=>new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(b)});
-$('bak').onclick=async()=>{const out=await Promise.all(data.map(async c=>({...c,file:c.file?await toURL(c.file):null})));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download=`Respaldo Forna ${new Date().toLocaleDateString('sv-SE')}.json`;a.click()};
+$('bak').onclick=async()=>{const out=await Promise.all(data.map(async c=>({...c,file:c.file?await toURL(c.file):null})));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download=`Respaldo Forna ${new Date().toLocaleDateString('sv-SE')}.json`;a.click();try{localStorage.setItem('forna-bak',Date.now())}catch{}aviso()};
+$('aviso-b').onclick=()=>$('bak').click();
 $('res').onchange=async e=>{try{const list=JSON.parse(await e.target.files[0].text());let n=0;
  for(const c of list){if(!c.id||!Array.isArray(c.items))throw Error();c.file=c.file?.startsWith('data:')?await(await fetch(c.file)).blob():null;const i=data.findIndex(d=>d.id===c.id);if(i<0){data.push(c);n++}else if(c.mod>data[i].mod){data[i]=c;n++}}
  data.sort((a,b)=>b.fecha.localeCompare(a.fecha));if(await save())alert(n+' compras agregadas o actualizadas.')}catch{alert('Ese archivo no es un respaldo válido.')}e.target.value=''};
