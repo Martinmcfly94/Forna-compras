@@ -20,6 +20,18 @@ button{border:0;border-radius:10px}.sec{background:#fff;color:#14532D;border:1px
 .tag{display:inline-block;background:#E7D8B1;color:#14532D;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600;margin:2px 4px 2px 0}.tag.warn{background:#fde2c0;color:#8a3b00}
 .c ul{padding-left:18px;margin:8px 0}.acts{display:flex;flex-wrap:wrap;gap:8px}.acts button{width:auto;flex:1}
 #mes>div,#porc>div{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee}
+
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}nav button{padding:8px 2px;font-size:14px;white-space:nowrap;min-width:0}
+button{min-height:46px;line-height:1.2;padding:10px 12px}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.acts button{width:100%;flex:none;white-space:nowrap;font-size:14px}
+.acts button[data-pay],.acts button[data-pagar],.acts button[data-del]{grid-column:1/-1;order:-1}
+.acts button[data-ver]{grid-column:1/-1}.acts button[data-one]{order:1}
+
+button.sec[data-i],button.sec[data-anular],button.sec[data-quitar]{color:#9b1c1c;border-color:#d9a3a3}
+#s-mov button,#fichas button{margin-top:8px}.it button{background:#fff;color:#9b1c1c;border:1px solid #d9a3a3;font-size:20px;padding:0}
+input[type=file]{padding:6px;border-style:dashed}input[type=file]::file-selector-button{background:#14532D;color:#fff;border:0;border-radius:8px;padding:8px 12px;margin-right:10px;font:inherit;font-weight:600}
+.filtros{display:grid;gap:8px;grid-template-columns:1fr 1fr}.filtros #q{grid-column:1/-1}.filtros input{margin:0}
+.tools{display:grid;gap:10px}
 </style><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="theme-color" content="#14532D"><meta name="robots" content="noindex"></head><body>
 <header><svg width="28" height="28" viewBox="50 50 200 200" style="vertical-align:middle" aria-hidden="true"><rect x="50" y="50" width="200" height="200" rx="32" fill="#E7D8B1"/><path d="M170 70 L100 165 H145 L128 232 L202 132 H155 Z" fill="#14532D"/></svg> <b>FORNA SpA</b> · Registro de compras <nav><button data-go="nueva">Nueva</button><button data-go="historial">Historial</button><button data-go="resumen">Resumen</button><button data-go="stock">Stock</button></nav></header><main><section id="aviso" hidden><b>Hace 7 días o más que no guardas un respaldo en este equipo.</b><p><button type="button" id="aviso-b">Guardar respaldo ahora</button></p></section>
 <section data-tab="nueva"><h2>Cargar factura</h2><input id="xml" type="file" accept=".xml,.pdf,.doc,.docx,image/*"><p id="xmsg" role="status">XML: se desglosa solo. PDF, Word o imagen: queda adjunto y escribes los materiales.</p></section>
@@ -39,7 +51,8 @@ button{border:0;border-radius:10px}.sec{background:#fff;color:#14532D;border:1px
 <p><button>Guardar ficha</button></p><p id="f-ok" role="status"></p></form><div id="fichas"></div></section>
 <section data-tab="resumen"><h2>Gasto total con IVA</h2><div class="g"><div id="mes"></div><div id="porc"></div></div></section>
 <section data-tab="resumen"><h2>Historial de precios</h2><input id="pq" list="dl-mat" placeholder="Escribe un material"><div id="precios"></div></section>
-<section data-tab="historial"><h2>Historial</h2><div class="g"><button type="button" id="bak" class="sec">Guardar respaldo</button><label>Cargar respaldo<input id="res" type="file" accept=".json"></label></div><p><button type="button" id="xls">Exportar todo a Excel</button></p><div class="g"><input id="q" placeholder="Buscar proveedor o producto"><input id="fc" placeholder="N° container"><input id="fm" type="month" aria-label="Mes"></div><div id="list"></div></section>
+<section data-tab="historial"><h2>Historial</h2><div class="filtros"><input id="q" placeholder="Buscar proveedor o producto"><input id="fc" placeholder="N° container"><input id="fm" type="month" aria-label="Mes"></div><div id="list"></div></section>
+<section data-tab="historial"><h2>Excel y respaldo</h2><div class="tools"><button type="button" id="xls">Exportar todo a Excel</button><button type="button" id="bak" class="sec">Guardar respaldo</button><label>Cargar respaldo<input id="res" type="file" accept=".json"></label></div></section>
 <datalist id="dl-prov"></datalist><datalist id="dl-vend"></datalist><datalist id="dl-mat"></datalist><section data-tab="stock"><h2>Stock sobrante</h2><p class="meta">Este stock se guarda solo en este equipo.</p><form id="sf"><div class="g">
 <label>Movimiento<select id="s-tipo"><option value="1">Sobró (entra)</option><option value="-1">Se usó (sale)</option></select></label>
 <label>Material<input id="s-mat" list="dl-mat" required></label><label>Cantidad<input id="s-qty" type="number" min="0" step="any" required></label>
