@@ -7,7 +7,7 @@ const cols={compras:{get:()=>data,put:l=>{data=l.sort((a,b)=>b.fecha.localeCompa
  fichas:{get:()=>fichas,put:l=>local.saveFichas(l)}};
 let user=null,stops=[],known={},ready={},cola=Promise.resolve();
 const st=document.createElement('style');st.textContent='[data-del]{display:none}#sync{font-size:13px;margin-top:8px}#sync button{width:auto;min-height:36px;margin-left:8px;background:#E7D8B1;color:#14532D}';document.head.append(st);
-const bar=document.createElement('div');bar.id='sync';document.querySelector('header').append(bar);
+const bar=document.createElement('div');bar.id='sync';bar.setAttribute('aria-live','polite');document.querySelector('header').append(bar);
 function estado(texto,boton,fn){bar.textContent=texto;if(boton){const b=document.createElement('button');b.type='button';b.textContent=boton;b.onclick=fn;bar.append(b)}}
 const entrar=()=>be.login().catch(()=>estado('No se pudo iniciar sesión.','Reintentar',entrar));
 const fallo=()=>estado('Un cambio no se pudo sincronizar. Revisa tu cuenta y la conexión.','Salir',()=>be.logout());
@@ -31,7 +31,7 @@ async function adjunto(r){
  const chico=await achicar(r.file);r.adjKey=llave(r);r.adj=chico.size<=MAX;
  if(r.adj){const k=known.compras.get(r.id);
   be.setAdj(r.id,{bytes:new Uint8Array(await chico.arrayBuffer()),nombre:r.fname,tipo:chico.type||'application/octet-stream',mod:Date.now(),creadoPor:k?.adjPor||user.email,modPor:user.email}).catch(fallo)}
- else alert(`"${r.fname}" pesa demasiado para compartirlo. Queda solo en este teléfono.`);
+ else alert(`“${r.fname}” pesa demasiado para compartirlo. Queda solo en este teléfono.`);
  r.mod=Date.now();return true}
 function push(){cola=cola.then(async()=>{if(!user)return;
  for(const col in cols){if(!ready[col])continue;let cambio=false;
