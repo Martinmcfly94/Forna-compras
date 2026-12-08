@@ -147,14 +147,14 @@ let editId=null,sucio=false;
 $('f').addEventListener('input',()=>sucio=true);$('f').addEventListener('change',()=>sucio=true);
 addEventListener('beforeunload',e=>{if(sucio)e.preventDefault()});
 function lockRows(){$('items').querySelectorAll('input:not(.ic)').forEach(el=>{el.removeAttribute('min');el.readOnly=true});$('items').querySelectorAll('button').forEach(b=>b.disabled=true);$('add').disabled=true}
-function edit(c){if(sucio&&!confirm('Hay una compra sin guardar. ¿Descartarla?'))return;clearForm();$('mas').open=!!(c.rut||c.vend||c.desc||c.extra);editId=c.id;FIELDS.forEach(k=>$(k).value=c[k]||'');$('items').innerHTML='';
+function edit(c){if(sucio&&!confirm('Hay una compra sin guardar. ¿Descartarla?'))return;clearForm();$('mas').open=!!(c.rut||c.vend||c.desc||c.extra);editId=c.id;FIELDS.forEach(k=>$(k).value=c[k]||'');pagoCampos();$('items').innerHTML='';
  c.items.forEach(it=>{addItem();$('items').lastChild.querySelectorAll('input').forEach((el,k)=>el.value=(k===3?it[4]:it[k])??'')});
  if(c.tot){xmlDoc={items:c.items,tot:c.tot,tipo:c.tipo};lockRows()}
  total();$('ftitle').textContent='Editar compra';$('cancel').hidden=false;$('ok').textContent=c.file?'El adjunto se mantiene si no eliges otro.':'';go('nueva')}
-function clearForm(){sucio=false;editId=null;$('ftitle').textContent='Nueva compra';$('cancel').hidden=true;$('add').disabled=false;$('ok').textContent='';$('f').reset();$('mas').open=false;xmlDoc=null;$('items').innerHTML='';addItem();total()}
+function clearForm(){sucio=false;editId=null;$('ftitle').textContent='Nueva compra';$('cancel').hidden=true;$('add').disabled=false;$('ok').textContent='';$('f').reset();pagoCampos();$('mas').open=false;xmlDoc=null;$('items').innerHTML='';addItem();total()}
 $('f').onsubmit=async e=>{e.preventDefault();const items=xmlDoc?xmlDoc.items.map((it,k)=>[it[0],it[1],it[2],it[3],rows()[k][4]]):rows();
  if(items.some(i=>!i[1])){$('ok').textContent='La cantidad no puede ser 0. Corrige ese producto.';$('items').children[items.findIndex(i=>!i[1])].querySelectorAll('input')[1].focus();return}
- const old=data.find(d=>d.id===editId),c={id:old?old.id:crypto.randomUUID(),mod:Date.now(),items};if(old){c.adj=old.adj;c.adjKey=old.adjKey;c.fname=old.fname;c.por=old.por;if(old.file)c.file=old.file}FIELDS.forEach(k=>c[k]=$(k).value.trim());
+ const old=data.find(d=>d.id===editId),c={id:old?old.id:crypto.randomUUID(),mod:Date.now(),items};if(old){c.adj=old.adj;c.adjKey=old.adjKey;c.fname=old.fname;c.por=old.por;if(old.file)c.file=old.file}FIELDS.forEach(k=>c[k]=$(k).value.trim());if(c.pago==='Pendiente')c.fpago='';
  if(xmlDoc){c.tot=xmlDoc.tot;c.tipo=xmlDoc.tipo}
  if(data.some(d=>d.id!==c.id&&!d.off&&d.doc===c.doc&&(d.rut||d.prov)===(c.rut||c.prov)&&d.tipo===c.tipo)&&!confirm('Ya existe ese número de documento para este proveedor. ¿Guardar igual?')){$('ok').textContent='No se guardó: esa factura ya está registrada. Revísala en Historial.';return}
  const f=$('foto').files[0];if(f){c.file=f;c.fname=f.name}
@@ -243,6 +243,8 @@ function porPagar(){const hoy=new Date().toLocaleDateString('sv-SE');
  $('porpagar').innerHTML=l.length?`<p id="deuda"><b>Total pendiente ${clp(suma(l))}</b>${atr.length?` · atrasado ${clp(suma(atr))}`:''}</p>`+l.map(([c,i])=>`<div class="c"><div class="top"><b>${esc(c.prov)}</b><b>${clp(tot(c).total)}</b></div><div class="meta">Factura ${esc(c.doc)}</div><span class="tag ${c.vence&&c.vence<=hoy?'warn':''}">${!c.vence?'Sin vencimiento':(c.vence<hoy?'Atrasada, venció ':c.vence===hoy?'Vence hoy ':'Vence ')+esc(dia(c.vence))}</span><div class="acts"><button data-pagar="${i}">Marcar pagada</button><button class="sec" data-ver="${i}">Editar</button></div></div>`).join(''):'<p>No hay facturas pendientes.</p>'}
 $('porpagar').onclick=e=>{const {pagar,ver}=e.target.dataset;if(ver!==undefined)edit(data[ver]);
  if(pagar!==undefined&&confirm('¿Marcar como pagada hoy?')){Object.assign(data[pagar],{pago:'Pagada',fpago:new Date().toLocaleDateString('sv-SE'),mod:Date.now()});save()}};
+function pagoCampos(){const p=$('pago').value;$('plazo').parentElement.hidden=$('vence').parentElement.hidden=p!=='Pendiente';$('fpago').parentElement.hidden=p!=='Pagada'}
+$('pago').onchange=pagoCampos;
 function vencer(){const n=+$('plazo').value,f=$('fecha').value;if(!n||!f)return;const d=new Date(f+'T12:00:00');d.setDate(d.getDate()+n);$('vence').value=d.toLocaleDateString('sv-SE')}
 $('plazo').onchange=vencer;$('fecha').addEventListener('change',vencer);$('vence').oninput=()=>$('plazo').value='';
 const open_=indexedDB.open('forna',1);open_.onupgradeneeded=()=>open_.result.createObjectStore('k');
@@ -261,5 +263,5 @@ function exportar(sel,nombre){
  if(sel===data&&fichas.some(f=>!f.off))XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(fichas.filter(f=>!f.off).map(f=>{const g=gasto(f.conts),a=conIva(f.neto);return{Containers:f.conts.join(', '),'Adjudicado neto':f.neto,'Gasto neto':g.neto,'Queda neto':f.neto-g.neto,'Adjudicado con IVA':a,'Gasto con IVA':g.total,'Queda con IVA':a-g.total}})),'Containers')
  XLSX.writeFile(wb,nombre)}
 $('xls').onclick=()=>exportar(data,'Compras Forna.xlsx');
-addItem();total();render();
+addItem();total();render();pagoCampos();
 </script><script src="config.js"></script><script src="firebase.js"></script><script src="sync.js"></script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');navigator.storage?.persist?.();</script></body></html>
