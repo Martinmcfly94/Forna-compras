@@ -1,6 +1,6 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Forna SpA · Compras</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#FAF6EC;color:#1F2937}
+*{box-sizing:border-box}body{margin:0;font-family:'SF Pro Text','Geist Sans','Helvetica Neue',Switzer,system-ui,sans-serif;background:#FAF6EC;color:#1F2937}
 header{background:#14532D;color:#fff;padding:14px 16px;position:sticky;top:0}header b{color:#E7D8B1}h2{color:#14532D}
 main{max-width:900px;margin:auto;padding:16px}section{background:#fff;border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 1px 4px #0001}
 h2{margin:0 0 12px;font-size:18px}.g{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
@@ -63,6 +63,32 @@ header h1{margin-left:-8px}nav{margin:0 0 0 auto;width:400px;max-width:100%}#syn
 #list,#porpagar,#fichas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:start}
 #list>.vacio,#porpagar>p,#fichas>p,#fichas>details{grid-column:1/-1}
 }
+/* minimalismo: plano, bordes de 1px, titulos serif; colores de la marca */
+:root{--linea:#e6e0cf;--tinta:#242b28;--suave:#5f5e58}
+body{color:var(--tinta);line-height:1.55}
+h2{font-family:'Iowan Old Style','Palatino Linotype',Newsreader,Georgia,'Noto Serif',serif;font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.15;margin-bottom:18px}
+h3{color:#6b5a2e;border-bottom-color:var(--linea);margin:28px 0 10px}
+header{box-shadow:none}
+nav a{border-radius:6px;min-height:44px}
+section{border:1px solid var(--linea);border-radius:10px;box-shadow:none;padding:20px;margin-bottom:28px}
+@media(min-width:640px){section{padding:28px}main{padding-top:28px}}
+section[data-tab="historial"],section[data-tab="resumen"],section[data-tab="stock"]{padding:0 0 12px;margin-bottom:28px}
+.c,section[data-tab] .c{border:1px solid var(--linea);border-radius:10px;padding:16px}
+.c.off,section[data-tab] .c.off{background:#f3f2ee}
+button,input[type=file]::file-selector-button{border-radius:6px}
+input,select{border-radius:6px;border-color:#d6d0bf}
+label{color:#454a47}
+.meta,.vacio{color:var(--suave)}
+.tag{font-size:11px;letter-spacing:.05em;text-transform:uppercase;background:#f1ead6;padding:3px 9px}
+.tag.warn{background:#fbf3db;color:#7a5200}
+.it{border:1px solid var(--linea);border-radius:8px;background:#fbfaf5}
+#tot{background:none;border:solid var(--linea);border-width:1px 0;border-radius:0;font-size:17px;font-variant-numeric:tabular-nums}
+summary{border:solid var(--linea);border-width:1px 0;border-radius:0;background:none;padding:0 2px}
+#mes,#porc{border:1px solid var(--linea);border-radius:10px;padding:0 16px}
+#mes h3,#porc h3{margin-top:14px}
+[role=status]:not(:empty){border:1px solid var(--linea);background:#fbfaf5;border-radius:6px}
+input[type=file]{border-color:#d6d0bf}
+@media(prefers-reduced-motion:no-preference){button:not(:disabled):active{transform:scale(.98)}}
 </style><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="theme-color" content="#14532D"><meta name="robots" content="noindex"></head><body>
 <header><svg width="28" height="28" viewBox="50 50 200 200" style="vertical-align:middle" aria-hidden="true"><rect x="50" y="50" width="200" height="200" rx="32" fill="#E7D8B1"/><path d="M170 70 L100 165 H145 L128 232 L202 132 H155 Z" fill="#14532D"/></svg> <h1><b translate="no">FORNA SpA</b><span class="sub"> · Registro de compras</span></h1> <nav><a href="#nueva" data-go="nueva">Nueva</a><a href="#historial" data-go="historial">Historial</a><a href="#resumen" data-go="resumen">Resumen</a><a href="#stock" data-go="stock">Stock</a></nav></header><main><section id="aviso" hidden><b>Hace 7 días o más que no guardas un respaldo en este equipo.</b><p><button type="button" id="aviso-b">Guardar respaldo ahora</button></p></section>
 <section data-tab="nueva"><h2>Cargar factura</h2><input id="xml" aria-label="Archivo de la factura" type="file" accept=".xml,.pdf,.doc,.docx,image/*"><p id="xmsg" role="status">XML: se desglosa solo. PDF, Word o imagen: queda adjunto y escribes los materiales.</p></section>
