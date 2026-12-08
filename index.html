@@ -27,10 +27,11 @@ button{border:0;border-radius:10px}.sec{background:#fff;color:#14532D;border:1px
 <label>Fecha<input id="fecha" type="date" required></label><label>N° container general<input id="cont" placeholder="Vacío = stock"></label>
 <label>Proveedor (dónde)<input id="prov" list="dl-prov" required></label><label>RUT proveedor<input id="rut"></label><label>Vendedor<input id="vend" list="dl-vend"></label>
 <label>N° factura<input id="doc" required></label></div><h3>Pago y entrega</h3><div class="g"><label>Pago<select id="pago"><option>Pagada</option><option>Pendiente</option></select></label>
-<label>Fecha de pago<input id="fpago" type="date"></label><label>Estado<select id="estado"><option>Recibido</option><option>Por recibir</option></select></label><label>Comprador<select id="user" required><option value="">Elige tu nombre</option><option>Martin</option><option>Tomas</option><option>Cristian</option></select></label>
+<label>Plazo<select id="plazo"><option value="">Elegir fecha</option><option value="30">30 días</option><option value="60">60 días</option></select></label><label>Vence<input id="vence" type="date"></label><label>Fecha de pago<input id="fpago" type="date"></label><label>Estado<select id="estado"><option>Recibido</option><option>Por recibir</option></select></label><label>Comprador<select id="user" required><option value="">Elige tu nombre</option><option>Martin</option><option>Tomas</option><option>Cristian</option></select></label>
 </div><h3>Detalles</h3><div class="g"><label>Adjunto (PDF, Word, imagen)<input id="foto" type="file" accept=".pdf,.doc,.docx,image/*"></label><label>Descripción<input id="desc"></label><label>Información extra<input id="extra"></label></div>
 <h3>Materiales</h3><p class="meta">Precio unitario neto. Llena "Cont." solo si va a otro container.</p><div id="items"></div><button type="button" id="add" class="sec">+ Agregar producto</button>
 <p id="tot"></p><button>Guardar compra</button><button type="button" id="cancel" class="m sec" hidden>Cancelar edición</button><p id="ok" role="status"></p></form></section>
+<section data-tab="resumen"><h2>Facturas por pagar</h2><div id="porpagar"></div></section>
 <section data-tab="resumen"><h2>Ficha por container</h2><form id="ff"><div class="g">
 <label>N° container<input id="f-c1" required></label><label>Segundo container (si el monto es por 2)<input id="f-c2"></label>
 <label>Monto adjudicado<input id="f-monto" type="number" min="1" step="1" required></label>
@@ -94,7 +95,7 @@ function go(t){document.querySelectorAll('[data-tab]').forEach(e=>e.hidden=e.dat
 function aviso(){let last=0;try{last=+localStorage.getItem('forna-bak')||0}catch{}
  const desde=last||Math.min(...[...data,...stock].map(c=>c.mod||Date.now()));
  $('aviso').hidden=!(data.length||stock.length)||Date.now()-desde<7*864e5}
-function render(){renderFichas();aviso();data.forEach(c=>c.user={'Papá':'Tomas','Hermano':'Cristian'}[c.user]||c.user);extras();
+function render(){porPagar();renderFichas();aviso();data.forEach(c=>c.user={'Papá':'Tomas','Hermano':'Cristian'}[c.user]||c.user);extras();
  const sum=parts=>{const o={};data.filter(c=>!c.off).forEach(c=>parts(c).forEach(([k,v])=>o[k]=(o[k]||0)+v));return Object.entries(o).sort().map(([k,v])=>`<div>${esc(k)}: <b>${clp(v)}</b></div>`).join('')};
  $('mes').innerHTML='<h3>Por mes</h3>'+sum(c=>[[c.fecha.slice(0,7),tot(c).total]]);$('porc').innerHTML='<h3>Por container</h3>'+sum(split);
  const q=$('q').value.toLowerCase(),fc=$('fc').value.trim(),fm=$('fm').value;
@@ -103,11 +104,11 @@ function render(){renderFichas();aviso();data.forEach(c=>c.user={'Papá':'Tomas'
 <span class="tag">Container ${esc([...new Set(c.items.map(i=>contOf(c,i)))].join(', '))}</span><span class="tag ${c.pago==='Pendiente'?'warn':''}">${esc(c.pago)}${c.fpago?' '+esc(c.fpago.split('-').reverse().join('-')):''}</span><span class="tag">${esc(c.estado)}</span>${c.off?'<span class="tag warn">ANULADA</span>':''}
 <ul>${c.items.map(x=>`<li>${esc(x[0])} × ${esc(x[1])} a ${clp(x[2])}${x[4]?' (cont. '+esc(x[4])+')':''}</li>`).join('')}</ul>
 ${c.desc||c.extra?`<div class="meta">${esc(c.desc||'')} ${esc(c.extra||'')}</div>`:''}
-${c.file?`<p><a href="${URL.createObjectURL(c.file)}" download="${esc(c.fname)}">Descargar adjunto</a></p>`:''}
+${c.file?`<p><a href="${URL.createObjectURL(c.file)}" download="${esc(c.fname)}">Descargar adjunto</a></p>`:c.adj?`<button class="sec" data-adj="${esc(c.id)}">Traer adjunto</button>`:c.fname?'<p class="meta">Adjunto en el teléfono de quien lo subió.</p>':''}${c.por?`<div class="meta">Registró ${esc(c.por)}</div>`:''}
 <div class="acts"><button class="sec" data-one="${i}">Excel</button>${c.off?`<button data-del="${i}">Borrar definitivamente</button>`:`${c.pago==='Pendiente'?`<button data-pay="${i}">Marcar pagada</button>`:''}<button class="sec" data-edit="${i}">Editar</button><button class="sec" data-i="${i}">Anular</button>`}</div></div>`).join('')||'<p>Sin resultados.</p>'}
 $('list').onclick=e=>{const one=e.target.dataset.one;if(one!==undefined){const c=data[one];exportar([c],`Compra ${c.prov} ${c.doc}`.replace(/[^\p{L}\p{N} ._-]/gu,'')+'.xlsx');return}const ed=e.target.dataset.edit;if(ed!==undefined){edit(data[ed]);return}const x=e.target.dataset.del;if(x!==undefined){if(data[x].off&&confirm('¿Borrar para siempre? No se puede deshacer.')){data.splice(x,1);save()}return}const y=e.target.dataset.pay;if(y!==undefined){Object.assign(data[y],{pago:'Pagada',fpago:new Date().toLocaleDateString('sv-SE'),mod:Date.now()});save();return}const i=e.target.dataset.i;if(i!==undefined&&confirm('¿Anular esta compra?')){data[i].off=true;data[i].mod=Date.now();save()}};
 $('add').onclick=addItem;$('items').oninput=e=>{if(e.target.classList.contains('ic'))return;xmlDoc=null;total()};['q','fc','fm'].forEach(k=>$(k).oninput=render);
-const FIELDS=['fecha','cont','prov','rut','vend','doc','pago','fpago','estado','user','desc','extra'];
+const FIELDS=['fecha','cont','prov','rut','vend','doc','pago','fpago','vence','estado','user','desc','extra'];
 let editId=null;
 function lockRows(){$('items').querySelectorAll('input:not(.ic)').forEach(el=>{el.removeAttribute('min');el.readOnly=true});$('items').querySelectorAll('button').forEach(b=>b.disabled=true);$('add').disabled=true}
 function edit(c){clearForm();editId=c.id;FIELDS.forEach(k=>$(k).value=c[k]||'');$('items').innerHTML='';
@@ -117,7 +118,7 @@ function edit(c){clearForm();editId=c.id;FIELDS.forEach(k=>$(k).value=c[k]||'');
 function clearForm(){editId=null;$('ftitle').textContent='Nueva compra';$('cancel').hidden=true;$('add').disabled=false;$('ok').textContent='';$('f').reset();xmlDoc=null;$('items').innerHTML='';addItem();total()}
 $('f').onsubmit=async e=>{e.preventDefault();const items=xmlDoc?xmlDoc.items.map((it,k)=>[it[0],it[1],it[2],it[3],rows()[k][4]]):rows();
  if(items.some(i=>!i[1])){$('ok').textContent='La cantidad no puede ser 0.';return}
- const old=data.find(d=>d.id===editId),c={id:old?old.id:crypto.randomUUID(),mod:Date.now(),items};if(old?.file){c.file=old.file;c.fname=old.fname}FIELDS.forEach(k=>c[k]=$(k).value.trim());
+ const old=data.find(d=>d.id===editId),c={id:old?old.id:crypto.randomUUID(),mod:Date.now(),items};if(old){c.adj=old.adj;c.adjKey=old.adjKey;c.fname=old.fname;c.por=old.por;if(old.file)c.file=old.file}FIELDS.forEach(k=>c[k]=$(k).value.trim());
  if(xmlDoc){c.tot=xmlDoc.tot;c.tipo=xmlDoc.tipo}
  if(data.some(d=>d.id!==c.id&&!d.off&&d.doc===c.doc&&(d.rut||d.prov)===(c.rut||c.prov)&&d.tipo===c.tipo)&&!confirm('Ya existe ese número de documento para este proveedor. ¿Guardar igual?')){$('ok').textContent='No se guardó: esa factura ya está registrada. Revísala en Historial.';return}
  const f=$('foto').files[0];if(f){c.file=f;c.fname=f.name}
@@ -197,14 +198,23 @@ $('ff').onsubmit=async e=>{e.preventDefault();
  next.push({id:crypto.randomUUID(),mod:Date.now(),conts,neto:$('f-iva').value==='iva'?Math.round(m/1.19):m});
  if(await saveFichas(next)){e.target.reset();sugerir();$('f-ok').textContent='Ficha guardada.'}};
 $('fichas').onclick=e=>{const i=e.target.dataset.quitar;if(i!==undefined&&confirm('¿Quitar esta ficha? Las compras no se borran.'))saveFichas(fichas.map((f,k)=>k==i?{...f,off:true,mod:Date.now()}:f))};
+const dia=f=>f.split('-').reverse().join('-');
+function porPagar(){const hoy=new Date().toLocaleDateString('sv-SE');
+ const l=data.map((c,i)=>[c,i]).filter(([c])=>!c.off&&c.pago==='Pendiente').sort((a,b)=>(a[0].vence||'9999').localeCompare(b[0].vence||'9999'));
+ const suma=x=>x.reduce((a,[c])=>a+tot(c).total,0),atr=l.filter(([c])=>c.vence&&c.vence<hoy);
+ $('porpagar').innerHTML=l.length?`<p id="deuda"><b>Total pendiente ${clp(suma(l))}</b>${atr.length?` · atrasado ${clp(suma(atr))}`:''}</p>`+l.map(([c,i])=>`<div class="c"><div class="top"><b>${esc(c.prov)}</b><b>${clp(tot(c).total)}</b></div><div class="meta">Factura ${esc(c.doc)}</div><span class="tag ${c.vence&&c.vence<=hoy?'warn':''}">${!c.vence?'Sin vencimiento':(c.vence<hoy?'Atrasada, venció ':c.vence===hoy?'Vence hoy ':'Vence ')+esc(dia(c.vence))}</span><div class="acts"><button data-pagar="${i}">Marcar pagada</button><button class="sec" data-ver="${i}">Editar</button></div></div>`).join(''):'<p>No hay facturas pendientes.</p>'}
+$('porpagar').onclick=e=>{const {pagar,ver}=e.target.dataset;if(ver!==undefined)edit(data[ver]);
+ if(pagar!==undefined&&confirm('¿Marcar como pagada hoy?')){Object.assign(data[pagar],{pago:'Pagada',fpago:new Date().toLocaleDateString('sv-SE'),mod:Date.now()});save()}};
+function vencer(){const n=+$('plazo').value,f=$('fecha').value;if(!n||!f)return;const d=new Date(f+'T12:00:00');d.setDate(d.getDate()+n);$('vence').value=d.toLocaleDateString('sv-SE')}
+$('plazo').onchange=vencer;$('fecha').addEventListener('change',vencer);$('vence').oninput=()=>$('plazo').value='';
 const open_=indexedDB.open('forna',1);open_.onupgradeneeded=()=>open_.result.createObjectStore('k');
-open_.onsuccess=()=>{db=open_.result;const q=store('readonly').get('data');q.onsuccess=()=>{data=q.result||[];const z=store('readonly').get('stock');z.onsuccess=()=>{stock=z.result||[];const w=store('readonly').get('fichas');w.onsuccess=()=>{fichas=w.result||[];render();renderStock()}}}};
+open_.onsuccess=()=>{db=open_.result;const q=store('readonly').get('data');q.onsuccess=()=>{data=q.result||[];const z=store('readonly').get('stock');z.onsuccess=()=>{stock=z.result||[];const w=store('readonly').get('fichas');w.onsuccess=()=>{fichas=w.result||[];render();renderStock();window.fornaListo=true}}}};
 open_.onerror=()=>alert('Este navegador no permite guardar datos.');
 function exportar(sel,nombre){
  const list=[...sel].sort((a,b)=>a.fecha.localeCompare(b.fecha));
  const fecha=f=>f.split('-').reverse().join('-'),estado=c=>c.off?'Anulada':'Vigente';
  const base=c=>({Fecha:fecha(c.fecha),Factura:c.doc,Proveedor:c.prov,Vendedor:c.vend,Container:[...new Set(c.items.map(i=>contOf(c,i)))].join(', '),Estado:estado(c)});
- const compras=list.map(c=>{const t=tot(c);return{...base(c),'RUT':c.rut,Pago:c.pago,'Fecha de pago':c.fpago?fecha(c.fpago):'',Entrega:c.estado,Comprador:c.user,'Descripción':c.desc,'Información extra':c.extra,Neto:t.neto,Exento:t.exento,IVA:t.iva,Total:t.total}});
+ const compras=list.map(c=>{const t=tot(c);return{...base(c),'RUT':c.rut,Pago:c.pago,'Fecha de pago':c.fpago?fecha(c.fpago):'',Vence:c.vence?fecha(c.vence):'',Entrega:c.estado,Comprador:c.user,'Descripción':c.desc,'Información extra':c.extra,Neto:t.neto,Exento:t.exento,IVA:t.iva,Total:t.total}});
  const productos=list.flatMap(c=>c.items.map(i=>({...base(c),Container:contOf(c,i),Producto:i[0],Cantidad:i[1],'Precio unitario neto':i[2],'Neto línea':line(i)})));
  const wb=XLSX.utils.book_new();
  [['Compras',compras],['Productos',productos]].forEach(([n,f])=>{const h=XLSX.utils.json_to_sheet(f);if(f.length){h['!cols']=Object.keys(f[0]).map(k=>({wch:Math.max(14,k.length+2)}));h['!autofilter']={ref:h['!ref']}}XLSX.utils.book_append_sheet(wb,h,n)});
@@ -214,4 +224,4 @@ function exportar(sel,nombre){
  XLSX.writeFile(wb,nombre)}
 $('xls').onclick=()=>exportar(data,'Compras Forna.xlsx');
 addItem();total();render();
-</script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');navigator.storage?.persist?.();</script></body></html>
+</script><script src="config.js"></script><script src="firebase.js"></script><script src="sync.js"></script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');navigator.storage?.persist?.();</script></body></html>
