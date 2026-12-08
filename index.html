@@ -31,6 +31,11 @@ button{border:0;border-radius:10px}.sec{background:#fff;color:#14532D;border:1px
 </div><h3>Detalles</h3><div class="g"><label>Adjunto (PDF, Word, imagen)<input id="foto" type="file" accept=".pdf,.doc,.docx,image/*"></label><label>Descripción<input id="desc"></label><label>Información extra<input id="extra"></label></div>
 <h3>Materiales</h3><p class="meta">Precio unitario neto. Llena "Cont." solo si va a otro container.</p><div id="items"></div><button type="button" id="add" class="sec">+ Agregar producto</button>
 <p id="tot"></p><button>Guardar compra</button><button type="button" id="cancel" class="m sec" hidden>Cancelar edición</button><p id="ok" role="status"></p></form></section>
+<section data-tab="resumen"><h2>Ficha por container</h2><form id="ff"><div class="g">
+<label>N° container<input id="f-c1" required></label><label>Segundo container (si el monto es por 2)<input id="f-c2"></label>
+<label>Monto adjudicado<input id="f-monto" type="number" min="1" step="1" required></label>
+<label>Ese monto es<select id="f-iva"><option value="neto">Neto</option><option value="iva">Con IVA</option></select></label></div>
+<p><button>Guardar ficha</button></p><p id="f-ok" role="status"></p></form><div id="fichas"></div></section>
 <section data-tab="resumen"><h2>Gasto total con IVA</h2><div class="g"><div id="mes"></div><div id="porc"></div></div></section>
 <section data-tab="resumen"><h2>Historial de precios</h2><input id="pq" list="dl-mat" placeholder="Escribe un material"><div id="precios"></div></section>
 <section data-tab="historial"><h2>Historial</h2><div class="g"><button type="button" id="bak" class="sec">Guardar respaldo</button><label>Cargar respaldo<input id="res" type="file" accept=".json"></label></div><p><button type="button" id="xls">Exportar todo a Excel</button></p><div class="g"><input id="q" placeholder="Buscar proveedor o producto"><input id="fc" placeholder="N° container"><input id="fm" type="month" aria-label="Mes"></div><div id="list"></div></section>
@@ -66,7 +71,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 <script>
 const $=id=>document.getElementById(id),clp=n=>'$'+Math.round(n).toLocaleString('es-CL');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let data=[],stock=[],xmlDoc=null,db;
+let data=[],stock=[],fichas=[],xmlDoc=null,db;
 const line=i=>i[3]??Math.round(i[1]*i[2]);
 const calc=items=>{const neto=items.reduce((s,i)=>s+line(i),0),iva=Math.round(neto*.19);return{neto,exento:0,iva,total:neto+iva}};
 const tot=c=>c.tot||calc(c.items);
@@ -89,7 +94,7 @@ function go(t){document.querySelectorAll('[data-tab]').forEach(e=>e.hidden=e.dat
 function aviso(){let last=0;try{last=+localStorage.getItem('forna-bak')||0}catch{}
  const desde=last||Math.min(...[...data,...stock].map(c=>c.mod||Date.now()));
  $('aviso').hidden=!(data.length||stock.length)||Date.now()-desde<7*864e5}
-function render(){aviso();data.forEach(c=>c.user={'Papá':'Tomas','Hermano':'Cristian'}[c.user]||c.user);extras();
+function render(){renderFichas();aviso();data.forEach(c=>c.user={'Papá':'Tomas','Hermano':'Cristian'}[c.user]||c.user);extras();
  const sum=parts=>{const o={};data.filter(c=>!c.off).forEach(c=>parts(c).forEach(([k,v])=>o[k]=(o[k]||0)+v));return Object.entries(o).sort().map(([k,v])=>`<div>${esc(k)}: <b>${clp(v)}</b></div>`).join('')};
  $('mes').innerHTML='<h3>Por mes</h3>'+sum(c=>[[c.fecha.slice(0,7),tot(c).total]]);$('porc').innerHTML='<h3>Por container</h3>'+sum(split);
  const q=$('q').value.toLowerCase(),fc=$('fc').value.trim(),fm=$('fm').value;
@@ -140,13 +145,14 @@ $('cancel').onclick=()=>{clearForm();go('historial')};$('pq').oninput=extras;doc
 const store=m=>db.transaction('k',m).objectStore('k');
 function save(){render();return new Promise(ok=>{const fail=()=>{alert('No se pudo guardar en este equipo.');ok(false)};if(!db)return fail();const t=db.transaction('k','readwrite');t.objectStore('k').put(data,'data');t.oncomplete=()=>ok(true);t.onabort=fail})}
 const toURL=b=>new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(b)});
-$('bak').onclick=async()=>{const out=await Promise.all(data.map(async c=>({...c,file:c.file?await toURL(c.file):null})));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({compras:out,stock})],{type:'application/json'}));a.download=`Respaldo Forna ${new Date().toLocaleDateString('sv-SE')}.json`;a.click();try{localStorage.setItem('forna-bak',Date.now())}catch{}aviso()};
+$('bak').onclick=async()=>{const out=await Promise.all(data.map(async c=>({...c,file:c.file?await toURL(c.file):null})));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({compras:out,stock,fichas})],{type:'application/json'}));a.download=`Respaldo Forna ${new Date().toLocaleDateString('sv-SE')}.json`;a.click();try{localStorage.setItem('forna-bak',Date.now())}catch{}aviso()};
 $('aviso-b').onclick=()=>$('bak').click();
-$('res').onchange=async e=>{try{const raw=JSON.parse(await e.target.files[0].text()),list=Array.isArray(raw)?raw:raw.compras,movs=raw.stock||[];let n=0,m=0;
- if(!Array.isArray(list)||!Array.isArray(movs)||movs.some(x=>!x.id||typeof x.mat!=='string'||!Number.isFinite(x.qty)))throw Error();
+$('res').onchange=async e=>{try{const raw=JSON.parse(await e.target.files[0].text()),list=Array.isArray(raw)?raw:raw.compras,movs=raw.stock||[],fs=raw.fichas||[];let n=0,m=0;
+ if(!Array.isArray(list)||!Array.isArray(movs)||movs.some(x=>!x.id||typeof x.mat!=='string'||!Number.isFinite(x.qty))||!Array.isArray(fs)||fs.some(x=>!x.id||!Array.isArray(x.conts)||!Number.isFinite(x.neto)))throw Error();
  for(const c of list){if(!c.id||!Array.isArray(c.items))throw Error();c.file=c.file?.startsWith('data:')?await(await fetch(c.file)).blob():null;const i=data.findIndex(d=>d.id===c.id);if(i<0){data.push(c);n++}else if(c.mod>data[i].mod){data[i]=c;n++}}
  data.sort((a,b)=>b.fecha.localeCompare(a.fecha));for(const x of movs){const i=stock.findIndex(d=>d.id===x.id);if(i<0){stock.push(x);m++}else if(x.mod>stock[i].mod){stock[i]=x;m++}}
- if(await save()&&await saveStock(stock))alert(n+' compras y '+m+' movimientos de stock agregados o actualizados.')}catch{alert('Ese archivo no es un respaldo válido.')}e.target.value=''};
+ const nf=[...fichas];for(const x of fs){const i=nf.findIndex(d=>d.id===x.id);if(i<0)nf.push(x);else if(x.mod>nf[i].mod)nf[i]=x}
+ if(await save()&&await saveStock(stock)&&await saveFichas(nf))alert(n+' compras y '+m+' movimientos de stock agregados o actualizados.')}catch{alert('Ese archivo no es un respaldo válido.')}e.target.value=''};
 const key=x=>norm(x.mat)+'|'+x.un;
 function saldos(list=stock){const o={};list.filter(x=>!x.off).forEach(x=>{const k=key(x);o[k]??={mat:x.mat,un:x.un,qty:0};o[k].qty=Math.round((o[k].qty+x.qty)*1000)/1000});return Object.values(o).sort((a,b)=>a.mat.localeCompare(b.mat))}
 function renderStock(){
@@ -163,8 +169,36 @@ $('s-mov').onclick=async e=>{const i=e.target.dataset.anular;if(i===undefined||!
  const next=stock.map((x,k)=>k==i?{...x,off:true,mod:Date.now()}:x);
  if(saldos(next).some(y=>y.qty<0)){$('s-ok').textContent='No se puede anular: ese material ya se usó. Anula primero el uso.';return}
  await saveStock(next)};
+const conIva=n=>Math.round(n*1.19);
+function gasto(conts){let neto=0,total=0;data.filter(c=>!c.off).forEach(c=>{
+ const sum=c.items.reduce((a,i)=>a+line(i),0),base=tot(c).neto+(tot(c).exento||0);
+ const mine=c.items.filter(i=>conts.includes(String(contOf(c,i)))).reduce((a,i)=>a+line(i),0);
+ if(sum)neto+=base*mine/sum;else if(conts.includes(c.cont))neto+=base;
+ split(c).forEach(([k,v])=>{if(conts.includes(String(k)))total+=v})});
+ return{neto:Math.round(neto),total}}
+const usados=()=>[...fichas.flatMap(f=>f.conts),...data.flatMap(c=>c.items.map(i=>contOf(c,i))),...stock.map(x=>x.cont)].map(String);
+const ultimo=()=>Math.max(0,...usados().filter(v=>/^\d+$/.test(v)).map(Number));
+function sugerir(){const u=ultimo();$('f-c1').placeholder=u?'Siguiente: '+(u+1):'Número del primero';if(u&&document.activeElement!==$('f-c1')&&!$('f-c1').value)$('f-c1').value=u+1}
+function renderFichas(){sugerir();$('fichas').innerHTML=fichas.map((f,i)=>[f,i]).filter(([f])=>!f.off).map(([f,i])=>{const g=gasto(f.conts),a=conIva(f.neto),pct=Math.round(g.neto/f.neto*100),q=f.neto-g.neto;
+ return`<div class="c"><div class="top"><b>Container ${esc(f.conts.join(' y '))}</b><span class="tag ${q<0?'warn':''}">${pct}% gastado</span></div>
+ <div class="meta">Neto: adjudicado ${clp(f.neto)} · gasto ${clp(g.neto)} · <b>${q<0?'excedido':'queda'} ${clp(Math.abs(q))}</b></div>
+ <div class="meta">Con IVA: adjudicado ${clp(a)} · gasto ${clp(g.total)} · <b>${a<g.total?'excedido':'queda'} ${clp(Math.abs(a-g.total))}</b></div>
+ <button class="sec" data-quitar="${i}">Quitar ficha</button></div>`}).join('')||'<p>Aún no hay fichas.</p>'}
+function saveFichas(next){return new Promise(ok=>{const fail=()=>{alert('No se pudo guardar la ficha en este equipo.');ok(false)};if(!db)return fail();const t=db.transaction('k','readwrite');t.objectStore('k').put(next,'fichas');t.oncomplete=()=>{fichas=next;renderFichas();ok(true)};t.onabort=fail})}
+$('ff').onsubmit=async e=>{e.preventDefault();
+ const conts=[...new Set([$('f-c1').value.trim(),$('f-c2').value.trim()].filter(Boolean))],m=+$('f-monto').value;
+ if(!conts.length||!(m>0)){$('f-ok').textContent='Escribe el container y el monto.';return}
+ if(conts.some(c=>!/^\d+$/.test(c))){$('f-ok').textContent='Usa solo números.';return}
+ const u=ultimo(),malo=conts.find(c=>!usados().includes(c)&&+c<=u);
+ if(malo){$('f-ok').textContent=`El número ${malo} es menor al último (${u}). El siguiente es ${u+1}.`;return}
+ const choca=f=>!f.off&&f.conts.some(c=>conts.includes(c));
+ if(fichas.some(choca)&&!confirm('Ya hay una ficha con ese container. ¿Reemplazarla?')){$('f-ok').textContent='No se guardó.';return}
+ const next=fichas.map(f=>choca(f)?{...f,off:true,mod:Date.now()}:f);
+ next.push({id:crypto.randomUUID(),mod:Date.now(),conts,neto:$('f-iva').value==='iva'?Math.round(m/1.19):m});
+ if(await saveFichas(next)){e.target.reset();sugerir();$('f-ok').textContent='Ficha guardada.'}};
+$('fichas').onclick=e=>{const i=e.target.dataset.quitar;if(i!==undefined&&confirm('¿Quitar esta ficha? Las compras no se borran.'))saveFichas(fichas.map((f,k)=>k==i?{...f,off:true,mod:Date.now()}:f))};
 const open_=indexedDB.open('forna',1);open_.onupgradeneeded=()=>open_.result.createObjectStore('k');
-open_.onsuccess=()=>{db=open_.result;const q=store('readonly').get('data');q.onsuccess=()=>{data=q.result||[];const z=store('readonly').get('stock');z.onsuccess=()=>{stock=z.result||[];render();renderStock()}}};
+open_.onsuccess=()=>{db=open_.result;const q=store('readonly').get('data');q.onsuccess=()=>{data=q.result||[];const z=store('readonly').get('stock');z.onsuccess=()=>{stock=z.result||[];const w=store('readonly').get('fichas');w.onsuccess=()=>{fichas=w.result||[];render();renderStock()}}}};
 open_.onerror=()=>alert('Este navegador no permite guardar datos.');
 function exportar(sel,nombre){
  const list=[...sel].sort((a,b)=>a.fecha.localeCompare(b.fecha));
@@ -176,6 +210,7 @@ function exportar(sel,nombre){
  [['Compras',compras],['Productos',productos]].forEach(([n,f])=>{const h=XLSX.utils.json_to_sheet(f);if(f.length){h['!cols']=Object.keys(f[0]).map(k=>({wch:Math.max(14,k.length+2)}));h['!autofilter']={ref:h['!ref']}}XLSX.utils.book_append_sheet(wb,h,n)});
  if(sel===data&&stock.length){XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(saldos().map(x=>({Material:x.mat,Disponible:x.qty,Unidad:x.un}))),'Stock');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(stock.map(x=>({Fecha:x.fecha,Movimiento:x.qty>0?'Sobró':'Se usó',Material:x.mat,Cantidad:Math.abs(x.qty),Unidad:x.un,Container:x.cont,'Quién':x.user,Estado:x.off?'Anulado':'Vigente'}))),'Movimientos stock')}
+ if(sel===data&&fichas.some(f=>!f.off))XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(fichas.filter(f=>!f.off).map(f=>{const g=gasto(f.conts),a=conIva(f.neto);return{Containers:f.conts.join(', '),'Adjudicado neto':f.neto,'Gasto neto':g.neto,'Queda neto':f.neto-g.neto,'Adjudicado con IVA':a,'Gasto con IVA':g.total,'Queda con IVA':a-g.total}})),'Containers')
  XLSX.writeFile(wb,nombre)}
 $('xls').onclick=()=>exportar(data,'Compras Forna.xlsx');
 addItem();total();render();
